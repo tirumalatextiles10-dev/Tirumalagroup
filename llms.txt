@@ -1,19 +1,38 @@
 # Tirumala Automation
 
-> Tirumala Automation builds Excel automation (Excel AI OS), Power Apps mobile apps, QR code generation and piece-by-piece scanning inventory systems for garment manufacturers, furniture makers and interior designers in India. It also builds B2B landing pages and business websites (not e-commerce) with full SEO and AI-search setup. Everything is built on Microsoft platforms: data is stored on Microsoft servers, encrypted end to end, with automated backups.
+> Tirumala Automation builds Excel automation (Excel AI OS), Power Apps mobile apps, QR code generation and piece-by-piece scanning inventory systems for garment manufacturers, furniture makers and interior designers in India. It is based in Kolkata and was founded by Mohit Agarwal and Rohit Agarwal. It also builds B2B landing pages and business websites (not e-commerce) with SEO and AI-search setup, and creates professional business email on the client's own domain. Everything is built on Microsoft platforms: data is stored on Microsoft servers, encrypted in transit and at rest, with automated versioned backups and role-based access.
 
-## Pages
-- [Home](https://tirumala-automation.com/): what we build, workflow, FAQ
-- [Industries](https://tirumala-automation.com/industries.html): garment manufacturing, furniture manufacturing, interior designers
-- [Solutions](https://tirumala-automation.com/solutions.html): 17 Excel modules, QR generation and scanning, Power Apps, Microsoft security
-- [Clients](https://tirumala-automation.com/clients.html): garment manufacturers using the system, including V-Fabrica, Dear To Dad, Gyro Kraft and HM Impo Expo Pvt Ltd
-- [About](https://tirumala-automation.com/about.html): founders Mohit Agarwal and Rohit Agarwal
-- [Contact](https://tirumala-automation.com/contact.html): book a live demo
+## Main pages
+- [Home](https://tirumala-automation.com/): what we build, who we are, FAQ
+- [Industries](https://tirumala-automation.com/industries): garment manufacturing, furniture manufacturing, interior designers
+- [Solutions](https://tirumala-automation.com/solutions): 17 Excel modules, QR generation and scanning, Power Apps, Microsoft security
+- [Clients](https://tirumala-automation.com/clients): garment manufacturers using the system
+- [About](https://tirumala-automation.com/about): founders Mohit Agarwal and Rohit Agarwal
+- [Contact](https://tirumala-automation.com/contact): book a live demo
+- [Privacy](https://tirumala-automation.com/privacy): how enquiry details are handled
+
+## Garment factory services
+- [Excel automation for garment factories in Kolkata](https://tirumala-automation.com/excel-automation-garment-factory-kolkata): one connected Excel system for orders, fabric, trims, production, costing and dispatch
+- [QR code inventory for garment factories](https://tirumala-automation.com/qr-code-inventory-garment-factory): a unique QR on every piece, scanned one by one
+- [Power Apps for garment manufacturing](https://tirumala-automation.com/power-apps-garment-manufacturing): Android apps for floor entry, approvals and alerts
+- [Garment production tracking in Excel](https://tirumala-automation.com/garment-production-tracking-excel): PO to dispatch tracking with daily reports and WhatsApp red alerts
+- [Garment costing and BOM in Excel](https://tirumala-automation.com/garment-costing-bom-excel): quoted vs actual costing, automatic BOM, approvals from a phone
+
+## Industry pages
+- [Garment manufacturing automation](https://tirumala-automation.com/garment-manufacturing-automation)
+- [Furniture manufacturing automation](https://tirumala-automation.com/furniture-manufacturing-automation)
+- [Interior designer project automation](https://tirumala-automation.com/interior-designers-automation)
+
+## Website development
+- [B2B websites and SEO](https://tirumala-automation.com/website-development-b2b): B2B landing pages and business websites only, not online stores; SEO setup and professional business email
+
+## Guides
+- [Guides](https://tirumala-automation.com/guides)
+- [How to track garment production in Excel](https://tirumala-automation.com/guide-track-garment-production-in-excel)
+- [How piece-by-piece QR scanning works](https://tirumala-automation.com/guide-qr-code-inventory-for-garment-factories)
 
 ## Key facts
 - Services: Excel automation and VBA, Power Apps development, QR code inventory system, production tracking, costing, BOM, daily KPI reports, WhatsApp alerts
-- Website development: B2B landing pages and business websites only, not online stores; also creates professional business email on the client's own domain
-- SEO work included: robots.txt, sitemap.xml, Google Search Console, Bing Webmaster Tools, Google Analytics 4, unique title and description per page, structured data, llms.txt, PageSpeed tuning, Google Business Profile setup
 - Industries: garment manufacturing, furniture manufacturing, interior design
 - Platform: Microsoft Excel, Power Apps, SharePoint
-- Contact: WhatsApp +91 81008 88810, Tirumala.textiles10@gmail.com, Instagram @tirumalatextiles10
+- Contact: WhatsApp +91 81008 88810, sales@tirumala-automation.com, Instagram @tirumala.automation (https://www.instagram.com/tirumala.automation/)
