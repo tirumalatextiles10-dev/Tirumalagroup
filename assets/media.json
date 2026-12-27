@@ -1,0 +1,222 @@
+[
+ {
+  "path": "assets/images/clients/client-dear-to-dad-logo.png",
+  "label": "Dear To Dad logo",
+  "group": "images / clients"
+ },
+ {
+  "path": "assets/images/clients/client-gyro-kraft-logo.png",
+  "label": "Gyro Kraft logo",
+  "group": "images / clients"
+ },
+ {
+  "path": "assets/images/clients/client-uniwaves-creations-logo.png",
+  "label": "Uniwaves Creations LLP logo",
+  "group": "images / clients"
+ },
+ {
+  "path": "assets/images/clients/client-v-fabrica-logo.png",
+  "label": "V Fabrica logo",
+  "group": "images / clients"
+ },
+ {
+  "path": "assets/images/compare/chaos_1.jpg",
+  "label": "chaos 1",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/chaos_2.jpg",
+  "label": "chaos 2",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/chaos_3.jpg",
+  "label": "chaos 3",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/chaos_4.jpg",
+  "label": "chaos 4",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/chaos_5.jpg",
+  "label": "chaos 5",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/magic_1.jpg",
+  "label": "magic 1",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/magic_2.jpg",
+  "label": "magic 2",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/magic_3.jpg",
+  "label": "magic 3",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/magic_4.jpg",
+  "label": "magic 4",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/compare/magic_5.jpg",
+  "label": "magic 5",
+  "group": "images / compare"
+ },
+ {
+  "path": "assets/images/showroom/poster.jpg",
+  "label": "Home: 3D showroom cover photo",
+  "group": "images / showroom"
+ },
+ {
+  "path": "assets/images/site/favicon.png",
+  "label": "favicon",
+  "group": "images / site"
+ },
+ {
+  "path": "assets/images/site/og-image.jpg",
+  "label": "og image",
+  "group": "images / site"
+ },
+ {
+  "path": "assets/images/team/mohit-agarwal.jpg",
+  "label": "mohit agarwal",
+  "group": "images / team"
+ },
+ {
+  "path": "assets/images/team/rohit-agarwal.jpg",
+  "label": "rohit agarwal",
+  "group": "images / team"
+ },
+ {
+  "path": "assets/videos/clients/client-dear-to-dad-demo1.mp4",
+  "label": "Dear To Dad demo1",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-dear-to-dad-demo2.mp4",
+  "label": "Dear To Dad demo2",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-dear-to-dad-demo3.mp4",
+  "label": "Dear To Dad demo3",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-gyro-kraft-demo1.mp4",
+  "label": "Gyro Kraft demo1",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-gyro-kraft-demo2.mp4",
+  "label": "Gyro Kraft demo2",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-gyro-kraft-demo3.mp4",
+  "label": "Gyro Kraft demo3",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-uniwaves-creations-demo1.mp4",
+  "label": "Uniwaves Creations LLP demo1",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-uniwaves-creations-demo2.mp4",
+  "label": "Uniwaves Creations LLP demo2",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-uniwaves-creations-demo3.mp4",
+  "label": "Uniwaves Creations LLP demo3",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-v-fabrica-demo1.mp4",
+  "label": "V Fabrica demo1",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-v-fabrica-demo2.mp4",
+  "label": "V Fabrica demo2",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/clients/client-v-fabrica-demo3.mp4",
+  "label": "V Fabrica demo3",
+  "group": "videos / clients"
+ },
+ {
+  "path": "assets/videos/films/film-accessory-pending.mp4",
+  "label": "film accessory pending",
+  "group": "videos / films"
+ },
+ {
+  "path": "assets/videos/films/film-approve-anywhere.mp4",
+  "label": "film approve anywhere",
+  "group": "videos / films"
+ },
+ {
+  "path": "assets/videos/films/film-fabric-order.mp4",
+  "label": "film fabric order",
+  "group": "videos / films"
+ },
+ {
+  "path": "assets/videos/films/film-one-update-synced.mp4",
+  "label": "film one update synced",
+  "group": "videos / films"
+ },
+ {
+  "path": "assets/videos/industries/furniture-industry.mp4",
+  "label": "furniture industry",
+  "group": "videos / industries"
+ },
+ {
+  "path": "assets/videos/industries/garment-industry.mp4",
+  "label": "garment industry",
+  "group": "videos / industries"
+ },
+ {
+  "path": "assets/videos/industries/interior-industry.mp4",
+  "label": "interior industry",
+  "group": "videos / industries"
+ },
+ {
+  "path": "assets/videos/showroom/showroom.mp4",
+  "label": "Home: 3D showroom video",
+  "group": "videos / showroom"
+ },
+ {
+  "path": "assets/videos/site/excel-engine.mp4",
+  "label": "excel engine",
+  "group": "videos / site"
+ },
+ {
+  "path": "assets/videos/site/factory-floor.mp4",
+  "label": "factory floor",
+  "group": "videos / site"
+ },
+ {
+  "path": "assets/videos/site/hero-bg.mp4",
+  "label": "Home: main video",
+  "group": "videos / site"
+ },
+ {
+  "path": "assets/videos/site/mobile-apps.mp4",
+  "label": "mobile apps",
+  "group": "videos / site"
+ },
+ {
+  "path": "assets/videos/site/qr-scanning.mp4",
+  "label": "qr scanning",
+  "group": "videos / site"
+ }
+]
