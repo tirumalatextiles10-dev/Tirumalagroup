@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Client login | Tirumala Automation</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>body{font:16px/1.6 'DM Sans',sans-serif;background:#f8f6ee;color:#1f3226;max-width:680px;margin:auto;padding:28px 18px 60px}h1,h2,.home{font-family:'Cormorant Garamond',serif;font-weight:600;color:#2c5a43}h1{font-size:40px;margin:28px 0 12px}h2{font-size:26px;margin:0 0 8px}.home{font-size:20px;text-decoration:none;letter-spacing:.12em;text-transform:uppercase}.card{background:#fffdf7;border:1px solid #dde5d8;border-radius:18px;padding:22px;margin:16px 0}input{display:block;box-sizing:border-box;width:100%;font:inherit;padding:12px;margin:8px 0;border:1px solid #cbd8c8;border-radius:10px}button{font:500 15px 'DM Sans',sans-serif;border:0;border-radius:99px;padding:11px 22px;background:#2c5a43;color:#fff;cursor:pointer}.big{font-size:22px;margin:0}.note{border-color:#b8975a;background:#fbf3df}.doc{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #e5eadf;padding:10px 0;word-break:break-word}h3{font-size:15px;margin:16px 0 4px}[hidden]{display:none!important}</style>
+<a class="home" href="/">Tirumala Automation</a>
+<form id="login" class="card"><h2>Client login</h2><input id="em" type="email" placeholder="Email" autocomplete="username" required><input id="pw" type="password" placeholder="Password" autocomplete="current-password" required><button>Log in</button><p id="msg" role="alert"></p></form>
+<main id="dash" hidden><h1 id="co"></h1><p id="note" class="card note" hidden></p>
+<div class="card"><h2>Support</h2><p id="days" class="big"></p><p id="info"></p></div>
+<div class="card"><h2>Your documents</h2><div id="docs"></div></div>
+<form id="chg" class="card"><h2>Change password</h2><input id="np" type="password" minlength="8" placeholder="New password (8 or more characters)" autocomplete="new-password" required><button>Save password</button><p id="pm" role="status"></p></form>
+<button id="out">Log out</button></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your two values here. Never use the secret key.
+const db=supabase.createClient('https://vddymepaznnfcfbxsjsl.supabase.co','sb_publishable_zsjS-Pf8DF2cPTwlGQfXpg_F6ljSnB7');
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e};
+const day=d=>new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+async function load(){
+ const {data:{session}}=await db.auth.getSession();$('login').hidden=!!session;$('dash').hidden=!session;if(!session)return;
+ const {data:c,error}=await db.from('customers').select('*').single();
+ if(error){$('co').textContent='Account not ready';$('info').textContent='Please call 8100888810.';return}
+ $('co').textContent=c.company;
+ const end=c.free_support_ends,left=end?Math.max(0,Math.ceil((new Date(end+'T23:59:59')-Date.now())/864e5)):null;
+ $('days').textContent=left===null?'Support dates will appear here.':left?`${left} day${left>1?'s':''} of free support left`:'Your free support period has ended';
+ $('info').textContent=[end&&`Free support ${left?'runs':'ran'} until ${day(end)}.`,c.monthly_amount&&`Monthly support charge: ₹${Number(c.monthly_amount).toLocaleString('en-IN')}.`].filter(Boolean).join(' ');
+ const note=c.notice||(left!==null&&left<=30?'Please contact us on 8100888810 about continuing your support.':'');
+ $('note').textContent=note;$('note').hidden=!note;
+ const groups=[['invoices','Invoices'],['sow','Statements of work'],['handover','Handover letters']];
+ const results=await Promise.all(groups.map(([k])=>db.storage.from('documents').list(`${c.folder}/${k}`,{sortBy:{column:'name',order:'desc'}})));
+ const box=$('docs');box.textContent='';
+ results.forEach(({data,error},i)=>{const[k,title]=groups[i];box.append(el('h3',title));
+  if(error){box.append(el('div','Could not load. Refresh the page.','doc'));return}
+  const list=data.filter(f=>!f.name.startsWith('.'));if(!list.length)box.append(el('div','Nothing here yet.','doc'));
+  for(const f of list){const row=el('div','','doc'),b=el('button','Download');
+   b.onclick=async()=>{const {data,error}=await db.storage.from('documents').createSignedUrl(`${c.folder}/${k}/${f.name}`,60,{download:f.name});if(error)return alert('Could not download. Try again.');location.href=data.signedUrl};
+   row.append(el('span',f.name),b);box.append(row)}})
+}
+$('login').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';const {error}=await db.auth.signInWithPassword({email:$('em').value,password:$('pw').value});if(error)$('msg').textContent=error.message;else load()};
+$('chg').onsubmit=async e=>{e.preventDefault();const {error}=await db.auth.updateUser({password:$('np').value});$('pm').textContent=error?error.message:'Password changed.';if(!error)$('np').value=''};
+$('out').onclick=async()=>{await db.auth.signOut();location.reload()};
+load();
+</script></html>
