@@ -1,6 +1,6 @@
 let clients=[],docs=[],news=[],pays=[],page='dash',sel=null,tab='Details',q='',year='All time',show='Open';
 const FIELDS=[['company','Company name','text',1],['contact_name','Contact person'],['phone','Phone'],['free_support_ends','Complimentary support ends','date'],['monthly_amount','Monthly support amount (₹)','number'],['gstin','GSTIN'],['state_code','GST state code'],['address','Billing address'],['notice','Banner message to client']];
-const field=([k,l,t='text',req],v)=>h('label',{},l,h('input',{name:k,type:t,value:v??'',required:!!req,step:t==='number'?'0.01':''}));
+const field=([k,l,t='text',req],v)=>h('label',{},l,k==='address'?h('textarea',{name:k,rows:3,value:v??''}):h('input',{name:k,type:t,value:v??'',required:!!req,step:t==='number'?'0.01':''}));
 const values=f=>{const o=Object.fromEntries(new FormData(f));for(const k in o)if(o[k]==='')o[k]=null;return o};
 const check=r=>{if(r.error){toast(r.error.message);throw r.error}return r.data};
 const fn=async body=>{const {data,error}=await db.functions.invoke('admin-users',{body});if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch{}toast(m);throw error}return data};
@@ -9,7 +9,7 @@ const temp=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'abcdefg
 const stat=(l,v)=>h('div',{className:'card stat'},h('small',{},l),h('b',{},v));
 const nameOf=id=>clients.find(c=>c.id===id)?.company||'';
 const open_=()=>docs.filter(d=>balance(d,pays)>0);
-const gstPending=()=>docs.filter(d=>d.category==='proforma'&&d.amount&&!balance(d,pays)&&!docs.some(x=>x.pi_id===d.id));
+const gstPending=()=>docs.filter(d=>billable(d)&&d.amount&&!balance(d,pays)&&!docs.some(x=>x.pi_id===d.id)&&!invs.some(i=>i.document_id===d.id&&!i.cancelled));
 const fy=d=>{const y=+d.slice(0,4)-(+d.slice(5,7)<4?1:0);return `FY ${y}-${String(y+1).slice(2)}`};
 // money in: recorded payments, plus older invoices that have no PI
 const received=()=>[...pays.map(p=>({c:p.customer_id,amount:p.amount,date:p.paid_on})),...docs.filter(d=>(d.category==='invoice'&&!d.pi_id&&d.status!=='due')||(billable(d)&&d.status==='paid'&&!pays.some(p=>p.document_id===d.id))).map(d=>({c:d.customer_id,amount:d.amount,date:d.doc_date}))];
@@ -26,7 +26,7 @@ function dashboard(){
  const max=Math.max(1,...rows.map(x=>x.r+x.o));
  const months=[...Array(12)].map((_,i)=>{const d=new Date(new Date().getFullYear(),new Date().getMonth()-11+i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return{label:d.toLocaleString('en-IN',{month:'short'}),v:sum(all.filter(r=>r.date.startsWith(k)))}}),top=Math.max(1,...months.map(x=>x.v));
  return [h('div',{className:'row between'},h('h1',{},'Dashboard'),h('select',{style:'width:auto',onchange:e=>{year=e.target.value;draw()}},years.map(y=>h('option',{value:y,selected:y===year},y)))),
-  h('div',{className:'grid'},stat('Received',money(sum(got))),stat('PI balance due',money(owed('proforma'))),stat('Support due',money(owed('support_invoice'))),stat('GST invoices to issue',String(gstPending().length))),
+  h('div',{className:'grid'},stat('Received',money(sum(got))),stat('PI balance due',money(owed('proforma'))),stat('Support due',money(owed('support_invoice'))),stat('Invoices waiting',String(gstPending().length))),
   h('div',{className:'card bars'},h('div',{className:'row between'},h('h2',{},'Client turnover'),h('small',{},h('span',{className:'key in'}),'Received',h('span',{className:'key owe'}),'Due')),rows.map(x=>h('div',{className:'barrow',onclick:()=>go('client',x.id,'Billing')},h('span',{},x.name),h('div',{className:'track'},h('i',{className:'in',style:`width:${x.r/max*100}%`}),h('i',{className:'owe',style:`width:${x.o/max*100}%`})),h('small',{},money(x.r)+(x.o?` · ${money(x.o)} due`:'')))),!rows.length&&h('p',{className:'mut'},'Record a PI and payments to see this chart.')),
   h('div',{className:'card'},h('h2',{},'Money received, last 12 months'),h('div',{className:'cols'},months.map(x=>h('div',{},h('small',{},x.v?'₹'+Intl.NumberFormat('en-IN',{notation:'compact'}).format(x.v):''),h('i',{style:`height:${x.v/top*150}px`}),h('small',{},x.label))))),
   h('h2',{},'Payments due'),dueTable()];
@@ -93,3 +93,48 @@ function draw(){
 }
 (async()=>{$('login').onsubmit=signIn;const session=await getSession();if(!session){$('auth').hidden=false;return}
  if(!(await db.rpc('is_admin')).data){location.replace('/portal');return}$('app').hidden=false;try{await load()}catch(e){console.warn(e);$('main').replaceChildren(h('div',{className:'card'},'Could not load your data. Check that 4-billing.txt has been run, then refresh.'),h('button',{onclick:()=>signOut()},'Sign out'))}})();
+
+let cfg={},counters=[];
+const fyNow=()=>{const t=today(),y=+t.slice(0,4)-(+t.slice(5,7)<4?1:0);return String(y%100).padStart(2,'0')+'-'+String((y+1)%100).padStart(2,'0')};
+async function load(){
+ const r=await db.rpc('raise_support_bills');if(r.error)toast(r.error.message);
+ const all=(await Promise.all([db.from('customers').select('*').order('company'),db.from('documents').select('*').order('doc_date',{ascending:false}),db.from('updates').select('*').order('created_at',{ascending:false}),db.from('payments').select('*').order('paid_on'),db.from('tax_invoices').select('*'),db.from('settings').select('*'),db.from('inv_counter').select('*')])).map(check);
+ [clients,docs,news,pays,invs]=all;cfg=all[5][0];counters=all[6];draw()}
+async function generate(d){const n=check(await db.rpc('make_invoice',{doc:d.id}));toast(n?'Invoice '+n+' created.':'Add the billing address under Details, then try again.');await load()}
+function billingPage(){
+ const list=docs.filter(d=>billable(d)&&(show==='All'||(show==='Open'?balance(d,pays)>0:gstPending().includes(d))));
+ return [h('h1',{},'Payments & dues'),h('div',{className:'row'},['Open','Waiting for invoice','All'].map(x=>h('button',{className:x===show?'':'alt',onclick:()=>{show=x;draw()}},x))),
+  table(['Client','Bill','Type','Date','Total','Paid','Balance'],list.map(d=>[d.customer_id,'Billing',[nameOf(d.customer_id),d.title,d.category==='proforma'?'PI':'Support',day(d.doc_date),money(d.amount),money(paidOf(d,pays)),tag(money(balance(d,pays)),balance(d,pays)>0)]]),'Nothing here.')];
+}
+function billingTab(c){
+ const list=docs.filter(d=>d.customer_id===c.id&&billable(d));
+ const remove=async p=>{if(!confirm(`Remove the payment of ${money(p.amount)}?`))return;check(await db.from('payments').delete().eq('id',p.id));await load()};
+ if(!list.length)return h('div',{className:'card mut'},'Upload a proforma invoice under Documents to start tracking payments.');
+ return list.map(d=>{const due=balance(d,pays);
+  return h('div',{className:'card'},h('div',{className:'row between'},h('div',{},h('h2',{},d.title),h('small',{},CATS[d.category]+' · '+day(d.doc_date))),d.path&&h('button',{className:'alt',onclick:()=>preview(d)},'Preview')),h('div',{style:'margin:14px 0'},billing(d,pays,docs,remove)),
+   gstPending().includes(d)&&h('button',{onclick:()=>generate(d)},'Generate tax invoice'),
+   due>0&&h('form',{className:'form',onsubmit:busy(async f=>{if(!confirm(`Record ${money(f.amount.value)} from ${c.company}? Full payment creates the tax invoice.`))return;check(await db.from('payments').insert({...values(f),customer_id:c.id,document_id:d.id}));toast('Payment recorded.');await load()})},
+    h('label',{},'Date received',h('input',{name:'paid_on',type:'date',value:today(),required:true})),h('label',{},'Amount (₹)',h('input',{name:'amount',type:'number',step:'0.01',min:'0.01',max:due,value:due,required:true})),h('label',{},'Method',h('select',{name:'method'},METHODS.map(x=>h('option',{},x)))),h('label',{},'Cheque / UTR no.',h('input',{name:'reference'})),h('label',{},'Note',h('input',{name:'note'})),h('div',{},h('button',{},'Record payment'))));});
+}
+function documentsTab(c){
+ const list=docs.filter(d=>d.customer_id===c.id),types={scope:'Scope of work',proforma:'Proforma invoice (PI)',invoice:'Older tax invoice (already issued)',handover:'Handover letter'};
+ return [h('form',{className:'card form',onsubmit:busy(async f=>{const o=values(f);delete o.file;if(o.category==='proforma'&&!(+o.amount>0&&o.title)){toast('Enter the PI number and total.');return}if(await upload(c,f.file.files[0],o))await load()})},
+   h('label',{},'Type',h('select',{name:'category'},Object.entries(types).map(([k,v])=>h('option',{value:k},v)))),h('label',{},'Number / title (PI: e.g. TTA/001/26-27)',h('input',{name:'title'})),h('label',{},'File',fileInput()),h('label',{},'Date',h('input',{name:'doc_date',type:'date'})),h('label',{},'Total incl. GST (₹)',h('input',{name:'amount',type:'number',step:'0.01'})),h('div',{},h('button',{},'Upload for '+c.company))),
+  h('div',{className:'card scroll'},h('table',{},h('tbody',{},list.map(d=>h('tr',{},h('td',{},h('b',{},d.title),h('br'),h('small',{},CATS[d.category]+' · '+day(d.doc_date))),h('td',{},d.amount?money(d.amount):''),h('td',{},h('div',{className:'row'},d.path&&h('button',{className:'alt',onclick:()=>preview(d)},'Preview'),h('button',{className:'red',onclick:async()=>{if(!confirm('Delete '+d.title+'?'))return;const r=await db.from('documents').delete().eq('id',d.id);if(r.error){toast(r.error.code==='23503'?'Remove its payments or invoice first.':r.error.message);return}if(d.path)await db.storage.from('documents').remove([d.path]);await load()}},'Delete'))))))),!list.length&&h('p',{className:'mut'},'No documents yet.'))];
+}
+function invoicesPage(){
+ return [h('h1',{},'Invoices'),invoiceList(invoiceRows(invs,docs),nameOf,async i=>{if(!confirm(`Cancel ${i.number}? The number stays used. Remove the payment afterwards if it was entered wrongly.`))return;check(await db.from('tax_invoices').update({cancelled:true}).eq('id',i.id));await load()})];
+}
+function settingsPage(){
+ const fy_=fyNow(),next=(counters.find(x=>x.fy===fy_)?.last_no||0)+1;
+ const box=(k,l,rows)=>h('label',{className:rows?'wide':''},l,rows?h('textarea',{name:k,rows,value:cfg[k]}):h('input',{name:k,value:cfg[k],required:true}));
+ return [h('h1',{},'Invoice settings'),h('form',{className:'card form',onsubmit:busy(async f=>{const o=values(f),n=+o.next;delete o.next;o.gst_on_top=o.gst_on_top==='yes';check(await db.from('settings').update(o).eq('id',true));if(n>next)check(await db.from('inv_counter').upsert({fy:fy_,last_no:n-1}));toast('Saved.');await load()})},
+  box('seller_name','Company name'),box('seller_gstin','GSTIN'),box('seller_address','Address',2),box('inv_prefix','Invoice number prefix'),h('label',{},`Next number for ${fy_}`,h('input',{name:'next',type:'number',min:next,value:next})),box('description','Service description'),box('hsn','HSN / SAC'),
+  h('label',{},'Monthly support amounts',h('select',{name:'gst_on_top'},h('option',{value:'yes',selected:cfg.gst_on_top},'Add 18% GST on top'),h('option',{value:'no',selected:!cfg.gst_on_top},'Already include GST'))),box('terms','Terms & conditions',5),h('div',{className:'wide'},h('button',{},'Save settings')))];
+}
+function draw(){
+ const pages={dash:'Dashboard',clients:'Clients',billing:'Payments & dues',invoices:'Invoices',new:'Add client',settings:'Settings'},on=page==='client'?'clients':page,n=gstPending().length;
+ $('side').replaceChildren(h('a',{className:'logo',href:'/'},'Tirumala'),...Object.entries(pages).map(([k,v])=>h('button',{className:k===on?'on':'',onclick:()=>go(k)},v+(k==='billing'&&n?` (${n})`:''))),themePicker(),h('button',{className:'out',onclick:()=>signOut()},'Sign out'));
+ const c=clients.find(x=>x.id===sel),view={dash:dashboard,clients:clientsPage,billing:billingPage,invoices:invoicesPage,new:addPage,settings:settingsPage,client:()=>c?clientPage(c):clientsPage()}[page]();
+ $('main').replaceChildren(...[view].flat(3).filter(Boolean));
+}

@@ -1,6 +1,6 @@
 const SB_URL='https://vddymepaznnfcfbxsjsl.supabase.co';
 const db=supabase.createClient(SB_URL,'sb_publishable_zsjS-Pf8DF2cPTwlGQfXpg_F6ljSnB7',{auth:{storageKey:'ta_auth'}});
-const CATS={scope:'Scope of work',proforma:'Proforma invoices',invoice:'GST invoices',support_invoice:'Support invoices',handover:'Handover letters'};
+const CATS={scope:'Scope of work',proforma:'Proforma invoices',invoice:'GST invoices',support_invoice:'Support bills',handover:'Handover letters'};
 const $=id=>document.getElementById(id);
 function h(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!==null&&k!==undefined&&k!==false));return e}
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
@@ -51,5 +51,12 @@ function billing(d,pays,docs,remove){
  return h('div',{},h('div',{className:'row between'},h('span',{},`Paid ${money(paid)} of ${money(d.amount)}`),h('span',{className:'tag'+(due?' due':'')},!due?'Fully paid':paid?'Part paid':'Unpaid')),
   h('div',{className:'prog'},h('i',{style:`width:${d.amount?Math.min(100,paid/d.amount*100):0}%`})),due>0&&h('b',{},'Balance '+money(due)),
   list.length>0&&h('div',{className:'scroll'},h('table',{},h('thead',{},h('tr',{},['Date','Method','Chq / UTR no.','Amount'].map(x=>h('th',{},x)))),h('tbody',{},list.map(p=>h('tr',{},h('td',{},day(p.paid_on)),h('td',{},p.method),h('td',{},p.reference||'-',p.note&&h('small',{},' '+p.note)),h('td',{},money(p.amount)),remove&&h('td',{},h('button',{className:'red',onclick:()=>remove(p)},'Remove')))))) ),
-  d.category==='proforma'&&h('p',{className:'mut'},gst?'GST invoice issued':due?'GST invoice follows full payment':'GST invoice being prepared'),
-  gst&&h('button',{className:'alt',onclick:()=>preview(gst)},'View GST invoice'))}
+  (()=>{const i=invs.find(x=>x.document_id===d.id&&!x.cancelled);return i?h('button',{className:'alt',onclick:()=>viewRow({no:i.number,inv:i})},'View tax invoice '+i.number):gst?h('button',{className:'alt',onclick:()=>preview(gst)},'View GST invoice'):h('p',{className:'mut'},due?'Your tax invoice is created automatically after full payment':'Tax invoice pending')})())}
+
+let invs=[];
+const THEMES={forest:'#8fc7a2',beach:'#8fd6dc',mountain:'#b3b9e8',snow:'#b9dcf5'};
+const pref=(k,d)=>localStorage.getItem(k)||d;
+function applyTheme(){const r=document.documentElement;r.dataset.theme=pref('ta_theme','forest');r.dataset.mode=pref('ta_mode',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+applyTheme();
+function themePicker(){const set=(k,v)=>{localStorage.setItem(k,v);applyTheme();draw()},r=document.documentElement;
+ return h('div',{className:'themes'},Object.entries(THEMES).map(([n,c])=>h('button',{className:r.dataset.theme===n?'on':'',style:'background:'+c,title:n+' theme',ariaLabel:n+' theme',onclick:()=>set('ta_theme',n)})),h('button',{className:'mode',onclick:()=>set('ta_mode',r.dataset.mode==='dark'?'light':'dark')},r.dataset.mode==='dark'?'Light':'Dark'))}
