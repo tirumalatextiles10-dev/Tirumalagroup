@@ -1,6 +1,6 @@
 const SB_URL='https://vddymepaznnfcfbxsjsl.supabase.co';
 const db=supabase.createClient(SB_URL,'sb_publishable_zsjS-Pf8DF2cPTwlGQfXpg_F6ljSnB7',{auth:{storageKey:'ta_auth'}});
-const CATS={invoice:'Invoices',support_invoice:'Support invoices',scope:'Scope of work',handover:'Handover letters'};
+const CATS={scope:'Scope of work',proforma:'Proforma invoices',invoice:'GST invoices',support_invoice:'Support invoices',handover:'Handover letters'};
 const $=id=>document.getElementById(id);
 function h(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!==null&&k!==undefined&&k!==false));return e}
 const money=n=>'₹'+Number(n||0).toLocaleString('en-IN');
@@ -40,3 +40,16 @@ addEventListener('unhandledrejection',()=>toast('Something went wrong. Refresh t
 async function signIn(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('msg').textContent='';
  const {error}=await db.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
  if(error){b.disabled=false;$('msg').textContent=error.status===400?'Email or password is not correct.':'Could not reach the server. Please try again.'}else{stamp();location.replace(location.pathname)}}
+
+const METHODS=['NEFT','RTGS','IMPS','UPI','Cheque','Cash','Card','Other'];
+const sum=a=>a.reduce((s,x)=>s+Number(x.amount||0),0);
+const billable=d=>d.category==='proforma'||d.category==='support_invoice';
+const paidOf=(d,pays)=>sum(pays.filter(p=>p.document_id===d.id))||(d.status==='paid'?Number(d.amount||0):0);
+const balance=(d,pays)=>billable(d)?Math.max(0,Number(d.amount||0)-paidOf(d,pays)):0;
+function billing(d,pays,docs,remove){
+ const paid=paidOf(d,pays),due=balance(d,pays),list=pays.filter(p=>p.document_id===d.id),gst=docs.find(x=>x.pi_id===d.id);
+ return h('div',{},h('div',{className:'row between'},h('span',{},`Paid ${money(paid)} of ${money(d.amount)}`),h('span',{className:'tag'+(due?' due':'')},!due?'Fully paid':paid?'Part paid':'Unpaid')),
+  h('div',{className:'prog'},h('i',{style:`width:${d.amount?Math.min(100,paid/d.amount*100):0}%`})),due>0&&h('b',{},'Balance '+money(due)),
+  list.length>0&&h('div',{className:'scroll'},h('table',{},h('thead',{},h('tr',{},['Date','Method','Chq / UTR no.','Amount'].map(x=>h('th',{},x)))),h('tbody',{},list.map(p=>h('tr',{},h('td',{},day(p.paid_on)),h('td',{},p.method),h('td',{},p.reference||'-',p.note&&h('small',{},' '+p.note)),h('td',{},money(p.amount)),remove&&h('td',{},h('button',{className:'red',onclick:()=>remove(p)},'Remove')))))) ),
+  d.category==='proforma'&&h('p',{className:'mut'},gst?'GST invoice issued':due?'GST invoice follows full payment':'GST invoice being prepared'),
+  gst&&h('button',{className:'alt',onclick:()=>preview(gst)},'View GST invoice'))}

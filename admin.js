@@ -1,38 +1,95 @@
-
-let clients=[],docs=[],news=[],sel=null,tab='Details',q='';
+let clients=[],docs=[],news=[],pays=[],page='dash',sel=null,tab='Details',q='',year='All time',show='Open';
 const FIELDS=[['company','Company name','text',1],['contact_name','Contact person'],['phone','Phone'],['free_support_ends','Complimentary support ends','date'],['monthly_amount','Monthly support amount (₹)','number'],['gstin','GSTIN'],['state_code','GST state code'],['address','Billing address'],['notice','Banner message to client']];
 const field=([k,l,t='text',req],v)=>h('label',{},l,h('input',{name:k,type:t,value:v??'',required:!!req,step:t==='number'?'0.01':''}));
 const values=f=>{const o=Object.fromEntries(new FormData(f));for(const k in o)if(o[k]==='')o[k]=null;return o};
 const check=r=>{if(r.error){toast(r.error.message);throw r.error}return r.data};
 const fn=async body=>{const {data,error}=await db.functions.invoke('admin-users',{body});if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch{}toast(m);throw error}return data};
 const busy=work=>async e=>{e.preventDefault();const f=e.currentTarget,b=f.querySelector('button:not([type=button])')||f;b.disabled=true;try{await work(f)}catch(x){console.warn(x)}b.disabled=false};
-const due=id=>docs.filter(d=>d.customer_id===id&&d.status==='due').reduce((s,d)=>s+Number(d.amount||0),0);
-async function load(){[clients,docs,news]=(await Promise.all([db.from('customers').select('*').order('company'),db.from('documents').select('*').order('doc_date',{ascending:false}),db.from('updates').select('*').order('created_at',{ascending:false})])).map(check);draw()}
 const temp=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%55]).join('');
 const stat=(l,v)=>h('div',{className:'card stat'},h('small',{},l),h('b',{},v));
-function go(v,t='Details'){sel=v;tab=t;draw()}
-function draw(){
- $('side').replaceChildren(h('a',{className:'logo',href:'/'},'Tirumala'),h('button',{className:sel!=='new'?'on':'',onclick:()=>go(null)},'Clients'),h('button',{className:sel==='new'?'on':'',onclick:()=>go('new')},'Add client'),h('button',{className:'out',onclick:()=>signOut()},'Sign out'));
- const m=$('main');
- if(sel==='new'){const pw=h('input',{id:'npw',value:temp(),minLength:8,required:true});
-  m.replaceChildren(h('h1',{},'Add client'),h('form',{className:'card form',onsubmit:busy(async f=>{const {email,password,...c}=values(f);c.folder=c.company.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,30)+'-'+Date.now().toString(36).slice(-5);const r=await fn({action:'create',email,password,customer:c});prompt('Client created. Copy this login and send it privately:',email+' / '+password);sel=r.id;await load()})},
-   h('label',{},'Login email',h('input',{name:'email',type:'email',required:true})),h('label',{},'Temporary password',Object.assign(pw,{name:'password'})),FIELDS.map(x=>field(x)),h('div',{className:'wide'},h('button',{},'Create client'))));return}
- const c=clients.find(x=>x.id===sel);
- if(!c){const body=h('tbody'),rows=()=>body.replaceChildren(...clients.filter(x=>(x.company+' '+x.email).toLowerCase().includes(q)).map(x=>{const l=daysLeft(x.free_support_ends);return h('tr',{className:'click',onclick:()=>go(x.id)},h('td',{},h('b',{},x.company),h('br'),h('small',{},x.email||'')),h('td',{},l===null?'-':l?l+' days':'Ended'),h('td',{},money(x.monthly_amount),h('br'),h('small',{},x.show_amount?'Shown to client':'Hidden')),h('td',{},h('span',{className:'tag'+(due(x.id)?' due':'')},due(x.id)?money(due(x.id))+' due':'Clear')),h('td',{},String(docs.filter(d=>d.customer_id===x.id).length)))}));
-  const soon=clients.filter(x=>{const l=daysLeft(x.free_support_ends);return l!==null&&l>0&&l<=30}).length;
-  m.replaceChildren(h('div',{className:'row between'},h('h1',{},'Clients'),h('button',{onclick:()=>go('new')},'Add client')),
-   h('div',{className:'grid'},stat('Clients',String(clients.length)),stat('Monthly support total',money(clients.reduce((s,x)=>s+Number(x.monthly_amount||0),0))),stat('Amount due',money(clients.reduce((s,x)=>s+due(x.id),0))),stat('Support ending in 30 days',String(soon))),
-   h('input',{type:'search',placeholder:'Search clients',value:q,oninput:e=>{q=e.target.value.toLowerCase();rows()}}),h('div',{className:'card scroll'},h('table',{},h('thead',{},h('tr',{},['Client','Support left','Monthly','Payments','Files'].map(t=>h('th',{},t)))),body)));rows();return}
+const nameOf=id=>clients.find(c=>c.id===id)?.company||'';
+const open_=()=>docs.filter(d=>balance(d,pays)>0);
+const gstPending=()=>docs.filter(d=>d.category==='proforma'&&d.amount&&!balance(d,pays)&&!docs.some(x=>x.pi_id===d.id));
+const fy=d=>{const y=+d.slice(0,4)-(+d.slice(5,7)<4?1:0);return `FY ${y}-${String(y+1).slice(2)}`};
+// money in: recorded payments, plus older invoices that have no PI
+const received=()=>[...pays.map(p=>({c:p.customer_id,amount:p.amount,date:p.paid_on})),...docs.filter(d=>(d.category==='invoice'&&!d.pi_id&&d.status!=='due')||(billable(d)&&d.status==='paid'&&!pays.some(p=>p.document_id===d.id))).map(d=>({c:d.customer_id,amount:d.amount,date:d.doc_date}))];
+async function load(){[clients,docs,news,pays]=(await Promise.all([db.from('customers').select('*').order('company'),db.from('documents').select('*').order('doc_date',{ascending:false}),db.from('updates').select('*').order('created_at',{ascending:false}),db.from('payments').select('*').order('paid_on')])).map(check);draw()}
+function go(p,id=null,t='Details'){page=p;sel=id;tab=t;draw();scrollTo(0,0)}
+const table=(heads,rows,empty)=>h('div',{className:'card scroll'},h('table',{},h('thead',{},h('tr',{},heads.map(x=>h('th',{},x)))),h('tbody',{},rows.map(([id,t,cells])=>h('tr',{className:'click',onclick:()=>go('client',id,t)},cells.map(x=>h('td',{},x)))))),!rows.length&&h('p',{className:'mut'},empty));
+const tag=(text,warn)=>h('span',{className:'tag'+(warn?' due':'')},text);
+const dueTable=()=>table(['Client','Document','Date','Total','Paid','Balance','Age'],open_().sort((a,b)=>a.doc_date.localeCompare(b.doc_date)).map(d=>[d.customer_id,'Billing',[nameOf(d.customer_id),d.title,day(d.doc_date),money(d.amount),money(paidOf(d,pays)),h('b',{},money(balance(d,pays))),Math.max(0,Math.floor((Date.now()-new Date(d.doc_date))/864e5))+' days']]),'Nothing is due.');
+
+function dashboard(){
+ const all=received(),years=['All time',...[...new Set(all.map(r=>fy(r.date)))].sort().reverse()],got=all.filter(r=>year==='All time'||fy(r.date)===year);
+ const owed=cat=>open_().filter(d=>d.category===cat).reduce((s,d)=>s+balance(d,pays),0);
+ const rows=clients.map(c=>({id:c.id,name:c.company,r:sum(got.filter(x=>x.c===c.id)),o:open_().filter(d=>d.customer_id===c.id).reduce((s,d)=>s+balance(d,pays),0)})).filter(x=>x.r+x.o>0).sort((a,b)=>b.r+b.o-a.r-a.o);
+ const max=Math.max(1,...rows.map(x=>x.r+x.o));
+ const months=[...Array(12)].map((_,i)=>{const d=new Date(new Date().getFullYear(),new Date().getMonth()-11+i,1),k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');return{label:d.toLocaleString('en-IN',{month:'short'}),v:sum(all.filter(r=>r.date.startsWith(k)))}}),top=Math.max(1,...months.map(x=>x.v));
+ return [h('div',{className:'row between'},h('h1',{},'Dashboard'),h('select',{style:'width:auto',onchange:e=>{year=e.target.value;draw()}},years.map(y=>h('option',{value:y,selected:y===year},y)))),
+  h('div',{className:'grid'},stat('Received',money(sum(got))),stat('PI balance due',money(owed('proforma'))),stat('Support due',money(owed('support_invoice'))),stat('GST invoices to issue',String(gstPending().length))),
+  h('div',{className:'card bars'},h('div',{className:'row between'},h('h2',{},'Client turnover'),h('small',{},h('span',{className:'key in'}),'Received',h('span',{className:'key owe'}),'Due')),rows.map(x=>h('div',{className:'barrow',onclick:()=>go('client',x.id,'Billing')},h('span',{},x.name),h('div',{className:'track'},h('i',{className:'in',style:`width:${x.r/max*100}%`}),h('i',{className:'owe',style:`width:${x.o/max*100}%`})),h('small',{},money(x.r)+(x.o?` · ${money(x.o)} due`:'')))),!rows.length&&h('p',{className:'mut'},'Record a PI and payments to see this chart.')),
+  h('div',{className:'card'},h('h2',{},'Money received, last 12 months'),h('div',{className:'cols'},months.map(x=>h('div',{},h('small',{},x.v?'₹'+Intl.NumberFormat('en-IN',{notation:'compact'}).format(x.v):''),h('i',{style:`height:${x.v/top*150}px`}),h('small',{},x.label))))),
+  h('h2',{},'Payments due'),dueTable()];
+}
+function billingPage(){
+ const list=docs.filter(d=>d.category==='proforma'&&(show==='All'||(show==='Open'?balance(d,pays)>0:gstPending().includes(d))));
+ return [h('h1',{},'PI & payments'),h('div',{className:'row'},['Open','GST pending','All'].map(x=>h('button',{className:x===show?'':'alt',onclick:()=>{show=x;draw()}},x))),
+  table(['Client','PI','Date','Total','Paid','Balance','Status'],list.map(d=>{const b=balance(d,pays),p=paidOf(d,pays);return[d.customer_id,'Billing',[nameOf(d.customer_id),d.title,day(d.doc_date),money(d.amount),money(p),money(b),b?tag(p?'Part paid':'Unpaid',true):docs.some(x=>x.pi_id===d.id)?tag('GST issued'):tag('GST pending',true)]]}),'No proforma invoices here.')];
+}
+function supportPage(){
+ const month=new Date().toLocaleDateString('en-CA').slice(0,7);
+ return [h('h1',{},'Support'),table(['Client','Complimentary support','Monthly','This month','Support due'],clients.map(c=>{const l=daysLeft(c.free_support_ends),mine=docs.filter(d=>d.customer_id===c.id&&d.category==='support_invoice'),now=mine.filter(d=>d.doc_date.startsWith(month)),owe=mine.reduce((s,d)=>s+balance(d,pays),0);
+  return[c.id,'Billing',[c.company,l===null?'-':l?`${l} days left`:'Ended '+day(c.free_support_ends),money(c.monthly_amount),now.length?tag(now.some(d=>balance(d,pays))?'Due':'Paid',now.some(d=>balance(d,pays))):l?h('small',{},'Not needed yet'):tag('Not raised',true),owe?tag(money(owe)+' due',true):'-']]}),'No clients yet.')];
+}
+function clientsPage(){
+ const box=h('div'),rows=()=>box.replaceChildren(table(['Client','Support left','Monthly','Due','Files'],clients.filter(x=>(x.company+' '+x.email).toLowerCase().includes(q)).map(c=>{const l=daysLeft(c.free_support_ends),o=open_().filter(d=>d.customer_id===c.id).reduce((s,d)=>s+balance(d,pays),0);return[c.id,'Details',[h('div',{},h('b',{},c.company),h('br'),h('small',{},c.email||'')),l===null?'-':l?l+' days':'Ended',money(c.monthly_amount),tag(o?money(o):'Clear',o),String(docs.filter(d=>d.customer_id===c.id).length)]]}),'No clients found.'));
+ rows();return [h('h1',{},'Clients'),h('input',{type:'search',placeholder:'Search clients',value:q,oninput:e=>{q=e.target.value.toLowerCase();rows()}}),box];
+}
+function addPage(){
+ return [h('h1',{},'Add client'),h('form',{className:'card form',onsubmit:busy(async f=>{const {email,password,...c}=values(f);c.folder=c.company.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,30)+'-'+Date.now().toString(36).slice(-5);const r=await fn({action:'create',email,password,customer:c});prompt('Client created. Copy this login and send it privately:',email+' / '+password);page='client';sel=r.id;tab='Details';await load()})},
+  h('label',{},'Login email',h('input',{name:'email',type:'email',required:true})),h('label',{},'Temporary password',h('input',{name:'password',value:temp(),minLength:8,required:true})),FIELDS.map(x=>field(x)),h('div',{className:'wide'},h('button',{},'Create client')))];
+}
+async function upload(c,file,row){
+ if(!confirm(`Upload "${file.name}" to ${c.company}?`))return false;
+ const path=`${c.folder}/${row.category}/${Date.now()}-${file.name.replace(/[^\w.-]+/g,'-')}`;
+ check(await db.storage.from('documents').upload(path,file));
+ const r=await db.from('documents').insert({...row,path,customer_id:c.id,title:row.title||file.name,doc_date:row.doc_date||undefined});
+ if(r.error)await db.storage.from('documents').remove([path]);
+ check(r);toast('Uploaded.');return true;
+}
+const fileInput=()=>h('input',{name:'file',type:'file',required:true,accept:'.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx'});
+const today=()=>new Date().toLocaleDateString('en-CA');
+function billingTab(c){
+ const list=docs.filter(d=>d.customer_id===c.id&&billable(d));
+ const remove=async p=>{if(!confirm(`Remove the payment of ${money(p.amount)}?`))return;check(await db.from('payments').delete().eq('id',p.id));await load()};
+ if(!list.length)return h('div',{className:'card mut'},'Upload a proforma or support invoice under Documents to start tracking payments.');
+ return list.map(d=>{const due=balance(d,pays),gst=docs.some(x=>x.pi_id===d.id);
+  return h('div',{className:'card'},h('div',{className:'row between'},h('div',{},h('h2',{},d.title),h('small',{},CATS[d.category]+' · '+day(d.doc_date))),h('button',{className:'alt',onclick:()=>preview(d)},'Preview')),h('div',{style:'margin:14px 0'},billing(d,pays,docs,remove)),
+   due>0&&h('form',{className:'form',onsubmit:busy(async f=>{check(await db.from('payments').insert({...values(f),customer_id:c.id,document_id:d.id}));toast('Payment recorded.');await load()})},
+    h('label',{},'Date received',h('input',{name:'paid_on',type:'date',value:today(),required:true})),h('label',{},'Amount (₹)',h('input',{name:'amount',type:'number',step:'0.01',min:'0.01',max:due,value:due,required:true})),h('label',{},'Method',h('select',{name:'method'},METHODS.map(x=>h('option',{},x)))),h('label',{},'Cheque / UTR no.',h('input',{name:'reference'})),h('label',{},'Note',h('input',{name:'note'})),h('div',{className:'wide'},h('button',{},'Record payment'))),
+   d.category==='proforma'&&!due&&!gst&&h('form',{className:'form',onsubmit:busy(async f=>{if(await upload(c,f.file.files[0],{category:'invoice',title:f.title_.value,pi_id:d.id,amount:d.amount}))await load()})},h('label',{},'GST invoice number',h('input',{name:'title_',required:true})),h('label',{},'GST invoice file',fileInput()),h('div',{className:'wide'},h('button',{},'Upload GST invoice'))))});
+}
+function documentsTab(c){
+ const list=docs.filter(d=>d.customer_id===c.id),types={scope:'Scope of work',proforma:'Proforma invoice (PI)',support_invoice:'Support invoice',invoice:'GST invoice (older work, no PI)',handover:'Handover letter'};
+ return [h('form',{className:'card form',onsubmit:busy(async f=>{const o=values(f);delete o.file;if(billable(o)&&!(+o.amount>0)){toast('Enter the total amount for a PI or support invoice.');return}if(await upload(c,f.file.files[0],o))await load()})},
+   h('label',{},'Type',h('select',{name:'category'},Object.entries(types).map(([k,v])=>h('option',{value:k},v)))),h('label',{},'Number / title',h('input',{name:'title'})),h('label',{},'File',fileInput()),h('label',{},'Date',h('input',{name:'doc_date',type:'date'})),h('label',{},'Total incl. GST (₹)',h('input',{name:'amount',type:'number',step:'0.01'})),h('div',{className:'wide'},h('button',{},'Upload for '+c.company))),
+  h('div',{className:'card scroll'},h('table',{},h('tbody',{},list.map(d=>h('tr',{},h('td',{},h('b',{},d.title),h('br'),h('small',{},CATS[d.category]+' · '+day(d.doc_date))),h('td',{},d.amount?money(d.amount):''),h('td',{},h('div',{className:'row'},h('button',{className:'alt',onclick:()=>preview(d)},'Preview'),h('button',{className:'red',onclick:async()=>{if(!confirm('Delete '+d.title+'?'))return;const r=await db.from('documents').delete().eq('id',d.id);if(r.error){toast(r.error.code==='23503'?'Remove its payments or GST invoice first.':r.error.message);return}await db.storage.from('documents').remove([d.path]);await load()}},'Delete'))))))),!list.length&&h('p',{className:'mut'},'No documents yet.'))];
+}
+function clientPage(c){
  let view;
  if(tab==='Details')view=h('form',{className:'card form',onsubmit:busy(async f=>{const o=values(f);o.show_amount=f.show.checked;delete o.show;check(await db.from('customers').update(o).eq('id',c.id));toast('Saved.');await load()})},FIELDS.map(x=>field(x,c[x[0]])),h('label',{className:'row wide'},h('input',{type:'checkbox',name:'show',checked:c.show_amount}),'Show monthly amount to this client'),h('div',{className:'wide'},h('button',{},'Save changes')));
- if(tab==='Documents'){const list=docs.filter(d=>d.customer_id===c.id);
-  view=[h('form',{className:'card form',onsubmit:busy(async f=>{const o=values(f),file=f.file.files[0];delete o.file;if(!confirm(`Upload "${file.name}" to ${c.company}?`))return;o.path=`${c.folder}/${o.category}/${Date.now()}-${file.name.replace(/[^\w.-]+/g,'-')}`;o.title=o.title||file.name;o.doc_date=o.doc_date||undefined;o.customer_id=c.id;check(await db.storage.from('documents').upload(o.path,file));const r=await db.from('documents').insert(o);if(r.error)await db.storage.from('documents').remove([o.path]);check(r);toast('Uploaded.');await load()})},
-   h('label',{},'Type',h('select',{name:'category'},Object.entries(CATS).map(([k,v])=>h('option',{value:k},v)))),h('label',{},'Title',h('input',{name:'title'})),h('label',{},'File (PDF or image)',h('input',{name:'file',type:'file',accept:'.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx',required:true})),h('label',{},'Date',h('input',{name:'doc_date',type:'date'})),h('label',{},'Amount (₹, optional)',h('input',{name:'amount',type:'number',step:'0.01'})),h('label',{},'Payment status',h('select',{name:'status'},[['','Not applicable'],['due','Due'],['paid','Paid']].map(([k,v])=>h('option',{value:k},v)))),h('div',{className:'wide'},h('button',{},'Upload for '+c.company))),
-   h('div',{className:'card scroll'},h('table',{},h('tbody',{},list.map(d=>h('tr',{},h('td',{},h('b',{},d.title),h('br'),h('small',{},CATS[d.category]+' · '+day(d.doc_date))),h('td',{},d.amount?money(d.amount):''),h('td',{},h('div',{className:'row'},h('button',{className:'alt',onclick:()=>preview(d)},'Preview'),d.status&&h('button',{className:'alt',onclick:async()=>{check(await db.from('documents').update({status:d.status==='due'?'paid':'due'}).eq('id',d.id));await load()}},d.status==='due'?'Mark paid':'Mark due'),h('button',{className:'red',onclick:async()=>{if(!confirm('Delete '+d.title+'?'))return;check(await db.storage.from('documents').remove([d.path]));check(await db.from('documents').delete().eq('id',d.id));await load()}},'Delete'))))))),!list.length&&h('p',{className:'mut'},'No documents yet.'))]}
+ if(tab==='Billing')view=billingTab(c);
+ if(tab==='Documents')view=documentsTab(c);
  if(tab==='Updates')view=[h('form',{className:'card form',onsubmit:busy(async f=>{check(await db.from('updates').insert({...values(f),customer_id:c.id}));toast('Posted.');await load()})},h('label',{className:'wide'},'Title',h('input',{name:'title',required:true})),h('label',{className:'wide'},'Details',h('textarea',{name:'body',rows:3})),h('div',{},h('button',{},'Post update'))),
   news.filter(u=>u.customer_id===c.id).map(u=>h('div',{className:'card row between'},h('div',{},h('b',{},u.title),h('p',{},u.body||''),h('small',{},day(u.created_at))),h('button',{className:'red',onclick:async()=>{check(await db.from('updates').delete().eq('id',u.id));await load()}},'Delete')))];
- if(tab==='Account')view=h('div',{className:'card row'},h('button',{onclick:async()=>{const p=temp();if(!confirm('Set a new password for '+c.company+'?'))return;await fn({action:'password',id:c.id,password:p});prompt('Copy the new password and send it privately:',p)}},'Reset password'),h('button',{className:'red',onclick:async()=>{if(prompt('This removes the login and all files. Type the company name to confirm:')!==c.company)return;await fn({action:'delete',id:c.id});sel=null;await load()}},'Delete client'));
- m.replaceChildren(h('div',{},h('small',{},c.email||''),h('h1',{},c.company)),h('div',{className:'row'},['Details','Documents','Updates','Account'].map(t=>h('button',{className:t===tab?'':'alt',onclick:()=>go(c.id,t)},t))),...[view].flat(2).filter(Boolean));
+ if(tab==='Account')view=h('div',{className:'card row'},h('button',{onclick:async()=>{const p=temp();if(!confirm('Set a new password for '+c.company+'?'))return;await fn({action:'password',id:c.id,password:p});prompt('Copy the new password and send it privately:',p)}},'Reset password'),h('button',{className:'red',onclick:async()=>{if(prompt('This removes the login, files and payment records. Type the company name to confirm:')!==c.company)return;await fn({action:'delete',id:c.id});page='clients';sel=null;await load()}},'Delete client'));
+ return [h('div',{},h('small',{},c.email||''),h('h1',{},c.company)),h('div',{className:'row'},['Details','Billing','Documents','Updates','Account'].map(t=>h('button',{className:t===tab?'':'alt',onclick:()=>go('client',c.id,t)},t))),view];
+}
+function draw(){
+ const pages={dash:'Dashboard',clients:'Clients',billing:'PI & payments',support:'Support',new:'Add client'},on=page==='client'?'clients':page,n=gstPending().length;
+ $('side').replaceChildren(h('a',{className:'logo',href:'/'},'Tirumala'),...Object.entries(pages).map(([k,v])=>h('button',{className:k===on?'on':'',onclick:()=>go(k)},v+(k==='billing'&&n?` (${n})`:''))),h('button',{className:'out',onclick:()=>signOut()},'Sign out'));
+ const c=clients.find(x=>x.id===sel),view={dash:dashboard,clients:clientsPage,billing:billingPage,support:supportPage,new:addPage,client:()=>c?clientPage(c):clientsPage()}[page]();
+ $('main').replaceChildren(...[view].flat(3).filter(Boolean));
 }
 (async()=>{$('login').onsubmit=signIn;const session=await getSession();if(!session){$('auth').hidden=false;return}
- if(!(await db.rpc('is_admin')).data){location.replace('/portal');return}$('app').hidden=false;try{await load()}catch(e){$('main').replaceChildren(h('div',{className:'card'},'Could not load your clients. Refresh the page.'),h('button',{onclick:()=>signOut()},'Sign out'))}})();
+ if(!(await db.rpc('is_admin')).data){location.replace('/portal');return}$('app').hidden=false;try{await load()}catch(e){console.warn(e);$('main').replaceChildren(h('div',{className:'card'},'Could not load your data. Check that 4-billing.txt has been run, then refresh.'),h('button',{onclick:()=>signOut()},'Sign out'))}})();
