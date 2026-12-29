@@ -1,5 +1,5 @@
 const SB_URL='https://vddymepaznnfcfbxsjsl.supabase.co';
-const db=supabase.createClient(SB_URL,'sb_publishable_zsjS-Pf8DF2cPTwlGQfXpg_F6ljSnB7');
+const db=supabase.createClient(SB_URL,'sb_publishable_zsjS-Pf8DF2cPTwlGQfXpg_F6ljSnB7',{auth:{storageKey:'ta_auth'}});
 const CATS={invoice:'Invoices',support_invoice:'Support invoices',scope:'Scope of work',handover:'Handover letters'};
 const $=id=>document.getElementById(id);
 function h(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids.flat().filter(k=>k!==null&&k!==undefined&&k!==false));return e}
@@ -17,5 +17,26 @@ async function preview(d){
  dlg.showModal();if(!type)return;const f=await fetchFile(d);if(!f)return;
  const url=URL.createObjectURL(new Blob([f],{type}));view.replaceChildren(type==='application/pdf'?h('iframe',{src:url,title:d.title}):h('img',{src:url,alt:d.title}));
  dlg.onclose=()=>URL.revokeObjectURL(url)}
-async function signIn(e){e.preventDefault();const {error}=await db.auth.signInWithPassword({email:$('em').value,password:$('pw').value});if(error)$('msg').textContent='Email or password is not correct.';else location.reload()}
-const signOut=async()=>{await db.auth.signOut();location.href='/portal'};
+// sign out after 1 hour without activity
+const IDLE=60*60*1000;let leaving=false;
+const stamp=()=>localStorage.setItem('ta_last',Date.now());
+const stale=()=>Date.now()-Number(localStorage.getItem('ta_last')||0)>IDLE;
+async function signOut(why){
+ if(leaving)return;leaving=true;document.body.style.visibility='hidden';
+ try{await Promise.race([db.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+ ['ta_auth','ta_auth-code-verifier','ta_last'].forEach(k=>localStorage.removeItem(k));
+ location.replace('/portal'+(why==='idle'?'?idle':''))}
+async function getSession(){
+ if(location.search==='?idle')$('msg').textContent='You were signed out after 1 hour of inactivity. Please sign in again.';
+ const {data:{session}}=await db.auth.getSession();if(!session)return null;
+ if(stale()){await signOut('idle');return new Promise(()=>{})}
+ let last=0;const active=()=>{if(stale())return signOut('idle');if(Date.now()-last>5000){last=Date.now();stamp()}};
+ ['pointerdown','keydown','mousemove','scroll','touchstart'].forEach(n=>addEventListener(n,active,{passive:true,capture:true}));
+ const check=()=>stale()&&signOut('idle');setInterval(check,15000);addEventListener('focus',check);document.addEventListener('visibilitychange',check);
+ addEventListener('storage',e=>{if(e.key==='ta_auth'&&!e.newValue)location.replace('/portal')});
+ return session}
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+addEventListener('unhandledrejection',()=>toast('Something went wrong. Refresh the page and try again.'));
+async function signIn(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('msg').textContent='';
+ const {error}=await db.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});
+ if(error){b.disabled=false;$('msg').textContent=error.status===400?'Email or password is not correct.':'Could not reach the server. Please try again.'}else{stamp();location.replace(location.pathname)}}
