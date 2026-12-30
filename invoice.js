@@ -8,7 +8,7 @@ function invoicePDF(inv){
  const wrap=(t,w,size=11)=>{doc.setFont('c','normal');doc.setFontSize(size*s*1.04);return String(t||'').split('\n').flatMap(l=>doc.splitTextToSize(l,w*s))};
  const amt=n=>Number(n).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const date=x=>x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(2,4),blue='#0b1f66';
- T('TAX INVOICE',457,117,{b:1,s:18,a:'center'});doc.addImage(INV_LOGO,'PNG',696*s,89*s,137*s,48.9*s);
+ T(inv.proforma?'PROFORMA INVOICE':'TAX INVOICE',457,117,{b:1,s:18,a:'center'});doc.addImage(INV_LOGO,'PNG',696*s,89*s,137*s,48.9*s);
  box(77,141,762,250);doc.line(446*s,141*s,446*s,391*s);
  T('From:',80,153,{s:11});T('Company Name',80,169,{s:11});T(d.seller,177,171,{s:11});
  T('Address',80,242,{s:11});wrap(d.seller_address,262).forEach((l,i)=>T(l,177,242+i*16,{s:11}));
@@ -17,9 +17,9 @@ function invoicePDF(inv){
  T('Address',449,242,{s:11,c:blue});wrap(d.buyer_address,272).slice(0,9).forEach((l,i)=>T(l,560,209+i*16,{s:11,c:blue}));
  T('GSTIN :',449,367,{s:11,c:blue});T(d.buyer_gstin||'Unregistered',560,366,{s:11,c:blue});
  box(77,401,762,44);doc.line(446*s,401*s,446*s,445*s);
- T('TAX INV NO:',152,417,{s:10,c:'#4f6228'});T(inv.number,291,423,{b:1,s:12,c:'#4f6228'});
+ T(inv.proforma?'PROFORMA INV NO:':'TAX INV NO:',152,417,{s:10,c:'#4f6228'});T(inv.number,291,423,{b:1,s:12,c:'#4f6228'});
  T('Date:',573,420);T(date(inv.issued_on),659,420);
- if(d.pi){T('PROFORMA INV NO:',152,438,{s:10});T(d.pi,291,439,{s:11});T('PI Date:',573,439,{s:11});T(date(d.pi_date),659,439,{s:11})}
+ if(d.pi&&!inv.proforma){T('PROFORMA INV NO:',152,438,{s:10});T(d.pi,291,439,{s:11});T('PI Date:',573,439,{s:11});T(date(d.pi_date),659,439,{s:11})}
  const X=[77,174,360,403,446,557,706,839],row=(y,h,fill)=>X.slice(0,-1).forEach((x,i)=>box(x,y,X[i+1]-x,h,fill));
  row(456,31,'#92D050');['S.No','Description','Qty','HSN','Rate','Amount','Remarks'].forEach((t,i)=>T(t,(X[i]+X[i+1])/2,469,{s:11,a:'center'}));
  row(487,22);row(509,45);
@@ -65,3 +65,7 @@ function invoiceList(rows,admin,cancel){
  const trs=rows.map(r=>{const b=h('input',{type:'checkbox',onchange:()=>{b.checked?picked.add(r.id):picked.delete(r.id);sync()}});boxes.push([b,r]);
   return h('tr',{},h('td',{},b),h('td',{},h('b',{},r.no),r.inv?.cancelled&&h('span',{className:'tag due'},'Cancelled')),h('td',{},day(r.date)),admin&&h('td',{},r.client||admin(r.cid)),h('td',{},r.ref||''),h('td',{},r.total?money(r.total):''),h('td',{},h('div',{className:'row'},h('button',{className:'alt',onclick:()=>viewRow(r)},'View'),cancel&&r.inv&&!r.inv.cancelled&&h('button',{className:'red',onclick:()=>cancel(r.inv)},'Cancel'))))});
  return h('div',{className:'card'},h('div',{className:'row between'},h('small',{},rows.length+(rows.length===1?' invoice':' invoices')),btn),h('div',{className:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{},all),['Invoice no.','Date',...(admin?['Client']:[]),'Against','Total',''].map(x=>h('th',{},x)))),h('tbody',{},trs))),!rows.length&&h('p',{className:'mut'},'Invoices appear here once a bill is paid in full.'))}
+
+// a PI is either an uploaded file or generated from its saved details
+const piRow=(d,c)=>d.path||!d.data?{id:d.id,no:d.title,doc:d}:{id:d.id,no:d.title,inv:{number:d.title,issued_on:d.doc_date,total:d.amount,proforma:true,data:{...d.data,buyer_address:d.data.buyer_address||c?.address||'',buyer_gstin:d.data.buyer_gstin||c?.gstin}}};
+const saveRow=async r=>{const[n,x]=await rowFile(r);saveBlob(new Blob([x]),n)};

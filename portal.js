@@ -1,6 +1,6 @@
 
 let me,pays=[],docs=[],news=[],tab='home';
-const docCard=d=>billable(d)?h('article',{className:'card doc wide'},h('div',{className:'row between'},h('div',{},h('h2',{},d.title),h('small',{},day(d.doc_date))),d.path&&h('div',{className:'row'},h('button',{onclick:()=>preview(d)},'Preview'),h('button',{className:'alt',onclick:()=>download(d)},'Download'))),h('div',{style:'margin-top:14px'},billing(d,pays,docs))):h('article',{className:'card doc'},h('div',{className:'thumb',onclick:()=>preview(d)},ext(d.path).toUpperCase()),h('h2',{},d.title),h('small',{},day(d.doc_date)+(d.amount?' · '+money(d.amount):'')),h('div',{className:'row',style:'margin-top:12px'},h('button',{onclick:()=>preview(d)},'Preview'),h('button',{className:'alt',onclick:()=>download(d)},'Download')));
+const docCard=d=>billable(d)?h('article',{className:'card doc wide'},h('div',{className:'row between'},h('div',{},h('h2',{},d.title),h('small',{},day(d.doc_date))),(d.path||d.data)&&h('div',{className:'row'},h('button',{onclick:()=>viewRow(piRow(d,me))},'View'),h('button',{className:'alt',onclick:()=>saveRow(piRow(d,me))},'Download'))),h('div',{style:'margin-top:14px'},billing(d,pays,docs))):h('article',{className:'card doc'},h('div',{className:'thumb',onclick:()=>preview(d)},ext(d.path).toUpperCase()),h('h2',{},d.title),h('small',{},day(d.doc_date)+(d.amount?' · '+money(d.amount):'')),h('div',{className:'row',style:'margin-top:12px'},h('button',{onclick:()=>preview(d)},'Preview'),h('button',{className:'alt',onclick:()=>download(d)},'Download')));
 const grid=(list,empty)=>list.length?h('div',{className:'grid'},list.map(docCard)):h('div',{className:'card mut'},empty);
 const stat=(label,value,note,cls='')=>h('div',{className:'card stat '+cls},h('small',{},label),h('b',{},value),h('small',{},note));
 function draw(){
@@ -9,7 +9,7 @@ function draw(){
  if(tab==='home'){const end=me.free_support_ends,left=daysLeft(end),due=docs.reduce((s,d)=>s+balance(d,pays),0);
   const hero=stat('Complimentary support',left===null?'-':left?left+(left===1?' day left':' days left'):'Ended',end?(left?'Until ':'Ended on ')+day(end):'Dates coming soon','hero');
   if(left)hero.append(h('div',{className:'bar'},h('i',{style:`width:${Math.min(100,left/365*100)}%`})));
-  m.replaceChildren(...[h('div',{},h('small',{},'Welcome back'),h('h1',{},me.company)),me.notice&&h('div',{className:'card'},me.notice),
+  m.replaceChildren(...[h('div',{},h('small',{},'Welcome back'),h('h1',{},me.company)),...docs.filter(d=>balance(d,pays)>0).map(d=>h('div',{className:'card row between owing'},h('b',{},money(balance(d,pays))+' due on '+d.title),h('button',{onclick:()=>{tab='pay';draw()}},'View'))),me.notice&&h('div',{className:'card'},me.notice),
    h('div',{className:'grid'},hero,!!(me.show_amount&&me.monthly_amount)&&stat('Monthly support',money(me.monthly_amount),'After complimentary support'),stat('Amount due',money(due),due?'See proforma and support invoices':'Nothing pending')),
    news.length>0&&h('div',{className:'card'},h('h2',{},'Updates'),news.map(u=>h('p',{style:'margin-top:14px'},h('b',{},u.title),h('br'),u.body||'',h('br'),h('small',{},day(u.created_at))))),
    h('h2',{},'Recent documents'),grid(docs.slice(0,4),'Your documents will appear here.')].filter(Boolean));
