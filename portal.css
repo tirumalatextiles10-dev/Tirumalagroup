@@ -27,3 +27,4 @@ dialog{border:0;border-radius:20px;padding:0;width:min(880px,94vw);background:va
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;z-index:9}
 .card.owing{background:color-mix(in srgb,#e9b96e 24%,var(--card))}
 td>b{white-space:nowrap}
+.line{flex-wrap:nowrap}.line input:first-child{flex:2}.line input{flex:1;min-width:0}

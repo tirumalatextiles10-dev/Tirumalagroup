@@ -22,10 +22,13 @@ function invoicePDF(inv){
  if(d.pi&&!inv.proforma){T('PROFORMA INV NO:',152,438,{s:10});T(d.pi,291,439,{s:11});T('PI Date:',573,439,{s:11});T(date(d.pi_date),659,439,{s:11})}
  const X=[77,174,360,403,446,557,706,839],row=(y,h,fill)=>X.slice(0,-1).forEach((x,i)=>box(x,y,X[i+1]-x,h,fill));
  row(456,31,'#92D050');['S.No','Description','Qty','HSN','Rate','Amount','Remarks'].forEach((t,i)=>T(t,(X[i]+X[i+1])/2,469,{s:11,a:'center'}));
- row(487,22);row(509,45);
- T('1',125,526,{a:'center'});wrap(d.description,176,12).forEach((l,i)=>T(l,177,526+i*15));T('1',381,526,{a:'center'});T(d.hsn,424,525,{s:11,a:'center'});
- T('₹'+amt(d.base),553,526,{a:'right'});T('₹',561,526);T(amt(d.base),701,526,{a:'right'});wrap(d.remarks,126,12).forEach((l,i)=>T(l,773,526+i*15,{a:'center'}));
- [554,586,618,650].forEach((y,i)=>i<3?row(y,32):box(77,y+4,762,28));[682,714,746,778].forEach(y=>row(y,32));
+ row(487,22);
+ const items=d.lines||[{description:d.description,base:d.base,remarks:d.remarks}],n=items.length;
+ const slots=n>4?Array.from({length:n},(_,i)=>[509+i*141/n,141/n]):[[509,45],[554,32],[586,32],[618,32]];
+ slots.forEach(([y,hh],i)=>{row(y,hh);const l=items[i];if(!l)return;const size=n>4?10:12,ty=y+Math.min(17,hh/2+4);
+  T(i+1,125,ty,{a:'center',s:size});const txt=wrap(l.description,178,11);txt.forEach((x,j)=>T(x,177,ty+j*13-(n>4&&txt.length>1?5:0),{s:n>4?9.5:11}));T('1',381,ty,{a:'center',s:size});T(d.hsn,424,ty,{s:11,a:'center'});
+  T('₹'+amt(l.base),553,ty,{a:'right',s:size});T('₹',561,ty,{s:size});T(amt(l.base),701,ty,{a:'right',s:size});wrap(l.remarks,128,11).forEach((x,j)=>T(x,773,ty+j*13,{a:'center',s:11}))});
+ box(77,654,762,28);[682,714,746,778].forEach(y=>row(y,32));
  const line=(label,v,y)=>{T(label,551,y,{a:'right'});T('₹',597,y);T(amt(v),701,y,{a:'right'})};
  line('Total:',d.base,698);
  if(+d.igst){line('(+) IGST @18%',d.igst,730)}else{line('(+) CGST @9%',d.cgst,730);line('(+) SGST @9%',d.sgst,762)}

@@ -60,3 +60,11 @@ function applyTheme(){const r=document.documentElement;r.dataset.theme=pref('ta_
 applyTheme();
 function themePicker(){const set=(k,v)=>{localStorage.setItem(k,v);applyTheme();draw()},r=document.documentElement;
  return h('div',{className:'themes'},Object.entries(THEMES).map(([n,c])=>h('button',{className:r.dataset.theme===n?'on':'',style:'background:'+c,title:n+' theme',ariaLabel:n+' theme',onclick:()=>set('ta_theme',n)})),h('button',{className:'mode',onclick:()=>set('ta_mode',r.dataset.mode==='dark'?'light':'dark')},r.dataset.mode==='dark'?'Light':'Dark'))}
+
+// support terms live on handover letters
+const terms=(docs,cid)=>docs.filter(d=>d.customer_id===cid&&d.category==='handover'&&d.support_ends);
+const monthlyOf=list=>sum(list.flatMap(d=>d.breakup||[]));
+const applyTerms=(c,docs)=>{const t=terms(docs,c.id);c.free_support_ends=t.map(d=>d.support_ends).sort().pop()||null;c.monthly_amount=monthlyOf(t)};
+const planCard=(list,showAmount)=>h('div',{className:'card'},h('h2',{},'Your support plan'),list.map(d=>{const left=daysLeft(d.support_ends);return h('div',{style:'margin-top:16px'},
+ h('div',{className:'row between'},h('b',{},d.title),h('span',{className:'tag'+(left?'':' due')},left?`Complimentary: ${left} days left`:'Paid support since '+day(d.support_ends))),h('small',{},'Complimentary until '+day(d.support_ends)),
+ (d.breakup||[]).length>0&&h('table',{},h('tbody',{},d.breakup.map(x=>h('tr',{},h('td',{},x.name),h('td',{},showAmount?money(x.amount)+' a month':'Included'))),showAmount&&h('tr',{},h('td',{},h('b',{},'Total before GST')),h('td',{},h('b',{},money(sum(d.breakup))+' a month'))))))}));

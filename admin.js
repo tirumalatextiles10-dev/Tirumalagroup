@@ -1,5 +1,5 @@
 let clients=[],docs=[],news=[],pays=[],page='dash',sel=null,tab='Details',q='',year='All time',show='Open';
-const FIELDS=[['company','Company name','text',1],['contact_name','Contact person'],['phone','Phone'],['free_support_ends','Complimentary support ends','date'],['monthly_amount','Monthly support amount (₹)','number'],['gstin','GSTIN'],['state_code','GST state code'],['address','Billing address'],['notice','Banner message to client']];
+const FIELDS=[['company','Company name','text',1],['contact_name','Contact person'],['phone','Phone'],['gstin','GSTIN'],['state_code','GST state code'],['address','Billing address'],['notice','Banner message to client']];
 const field=([k,l,t='text',req],v)=>h('label',{},l,k==='address'?h('textarea',{name:k,rows:3,value:v??''}):h('input',{name:k,type:t,value:v??'',required:!!req,step:t==='number'?'0.01':''}));
 const values=f=>{const o=Object.fromEntries(new FormData(f));for(const k in o)if(o[k]==='')o[k]=null;return o};
 const check=r=>{if(r.error){toast(r.error.message);throw r.error}return r.data};
@@ -98,8 +98,8 @@ let cfg={},counters=[];
 const fyNow=()=>{const t=today(),y=+t.slice(0,4)-(+t.slice(5,7)<4?1:0);return String(y%100).padStart(2,'0')+'-'+String((y+1)%100).padStart(2,'0')};
 async function load(){
  const r=await db.rpc('raise_support_bills');if(r.error)toast(r.error.message);
- const all=(await Promise.all([db.from('customers').select('*').order('company'),db.from('documents').select('*').order('doc_date',{ascending:false}),db.from('updates').select('*').order('created_at',{ascending:false}),db.from('payments').select('*').order('paid_on'),db.from('tax_invoices').select('*'),db.from('settings').select('*'),db.from('inv_counter').select('*'),db.from('pi_counter').select('*')])).map(check);
- [clients,docs,news,pays,invs]=all;cfg=all[5][0];counters=all[6];piCounts=all[7];draw()}
+ const all=(await Promise.all([db.from('customers').select('*').order('company'),db.from('documents').select('*').order('doc_date',{ascending:false}),db.from('updates').select('*').order('created_at',{ascending:false}),db.from('payments').select('*').order('paid_on'),db.from('tax_invoices').select('*'),db.from('settings').select('*'),db.from('inv_counter').select('*'),db.from('pi_counter').select('*'),db.from('support_log').select('*')])).map(check);
+ [clients,docs,news,pays,invs]=all;cfg=all[5][0];counters=all[6];piCounts=all[7];logs=all[8];clients.forEach(c=>applyTerms(c,docs));draw()}
 async function generate(d){const n=check(await db.rpc('make_invoice',{doc:d.id}));toast(n?'Invoice '+n+' created.':'Add the billing address under Details, then try again.');await load()}
 function billingPage(){
  const list=docs.filter(d=>billable(d)&&(show==='All'||(show==='Open'?balance(d,pays)>0:gstPending().includes(d))));
@@ -162,14 +162,14 @@ function billingPage(){
     !paidOf(d,pays)&&h('button',{className:'red',onclick:async()=>{if(!confirm('Delete '+d.title+'?'))return;check(await db.from('documents').delete().eq('id',d.id));if(d.path)await db.storage.from('documents').remove([d.path]);await load()}},'Delete'))))});
  const month=today().slice(0,7)+'-01',now=new Date();
  const plan=clients.map(c=>{const end=c.free_support_ends,has=docs.some(d=>d.customer_id===c.id&&d.period===month);
-  let next='Set the support end date';
+  let next='-';
   if(!c.monthly_amount)next='Set a monthly amount';else if(end){const a=new Date(now.getFullYear(),now.getMonth()+1,1),b=new Date(+end.slice(0,4),+end.slice(5,7),1);next=day((a>b?a:b).toLocaleDateString('en-CA'))}
   return h('tr',{},h('td',{},c.company),h('td',{},day(end)),h('td',{},money(c.monthly_amount)),h('td',{},next),h('td',{},has?tag('This month raised'):!!c.monthly_amount&&daysLeft(end)===0&&h('button',{className:'alt',onclick:async()=>{if(!confirm(`Raise a support PI to ${c.company} for ${monthName(month)}?`))return;check(await db.rpc('create_support_pi',{client:c.id,month}));await load()}},'Raise for '+monthName(month))))});
  const table_=(head,body)=>h('div',{className:'card scroll'},h('table',{},h('thead',{},h('tr',{},head.map(x=>h('th',{},x)))),h('tbody',{},body)));
  return [h('h1',{},'Proforma invoices'),h('div',{className:'grid'},stat('Total due',money(all.reduce((s,d)=>s+balance(d,pays),0))),stat('PIs awaiting payment',String(all.filter(d=>balance(d,pays)).length))),
   h('div',{className:'row between'},h('div',{className:'row'},['Due','Paid','All'].map(x=>h('button',{className:x===piShow?'':'alt',onclick:()=>{piShow=x;draw()}},x)),h('button',{className:'alt',onclick:()=>{boxes.forEach(([b,d])=>{b.checked=true;pick(b,d)})}},'Select all')),bulk),
   table_(['','PI no. / date','Client','For','Total','Paid','Due','Status',''],rows),!rows.length&&h('p',{className:'mut'},'No PIs here.'),
-  h('h2',{},'Monthly support schedule'),table_(['Client','Complimentary ends','Monthly','Next automatic PI',''],plan)];
+  ...supportPlan()];
 }
 function settingsPage(){
  const fy_=fyNow(),next=(counters.find(x=>x.fy===fy_)?.last_no||0)+1;
@@ -178,4 +178,45 @@ function settingsPage(){
   box('seller_name','Company name'),box('seller_gstin','GSTIN'),box('seller_address','Address',2),
   box('pi_prefix','PI number prefix'),h('label',{},`Next PI number for ${fy_}`,h('input',{name:'next_pi',type:'number',min:1,value:piNext()})),box('inv_prefix','Invoice number prefix'),h('label',{},`Next invoice number for ${fy_}`,h('input',{name:'next',type:'number',min:next,value:next})),box('description','Service description'),box('hsn','HSN / SAC'),
   h('label',{},'Monthly support amounts',h('select',{name:'gst_on_top'},h('option',{value:'yes',selected:cfg.gst_on_top},'Add 18% GST on top'),h('option',{value:'no',selected:!cfg.gst_on_top},'Already include GST'))),box('terms','Terms & conditions',5),h('div',{className:'wide'},h('button',{},'Save settings')))];
+}
+
+let logs=[];
+const ymd=d=>d.toLocaleDateString('en-CA');
+function supportPlan(){
+ const now=new Date(),cur=ymd(new Date(now.getFullYear(),now.getMonth(),1)),nxt=ymd(new Date(now.getFullYear(),now.getMonth()+1,1));
+ const skip=async(c,month)=>{check(await db.from('support_log').upsert({customer_id:c.id,month,skipped:true}));toast('Skipped '+monthName(month)+'.');await load()};
+ const unskip=async(c,month)=>{check(await db.from('support_log').delete().eq('customer_id',c.id).eq('month',month));await load()};
+ const raise=async(c,month,list)=>{const std=monthlyOf(list),v=prompt(`${c.company}, ${monthName(month)}: amount to bill (change it to override)`,std);if(v===null)return;if(!(+v>0)){toast('Enter a number above 0.');return}check(await db.rpc('create_support_pi',{client:c.id,month,custom:+v===std?null:+v}));await load()};
+ const cell=(c,month,current)=>{const pi=docs.find(d=>d.customer_id===c.id&&d.period===month),log=logs.find(l=>l.customer_id===c.id&&l.month===month),list=terms(docs,c.id).filter(d=>d.support_ends<(current?today():month));
+  if(pi)return tag(pi.title);
+  if(log?.skipped)return h('div',{className:'row'},h('small',{},'Skipped'),h('button',{className:'alt',onclick:()=>unskip(c,month)},'Undo'));
+  if(!monthlyOf(list))return h('small',{},terms(docs,c.id).length?'Complimentary':'No handover terms');
+  return h('div',{className:'row'},current?h('button',{onclick:()=>raise(c,month,list)},'Raise'):h('small',{},c.auto_support?'Automatic':'Manual'),h('button',{className:'alt',onclick:()=>skip(c,month)},'Skip'))};
+ return [h('h2',{},'Monthly support'),h('div',{className:'card scroll'},h('table',{},h('thead',{},h('tr',{},['Client','Per month','Automatic',monthName(cur),monthName(nxt)].map(x=>h('th',{},x)))),h('tbody',{},clients.map(c=>h('tr',{},h('td',{},c.company),h('td',{},money(c.monthly_amount)),
+  h('td',{},h('input',{type:'checkbox',checked:c.auto_support,ariaLabel:'Automatic support PI for '+c.company,onchange:async e=>{check(await db.from('customers').update({auto_support:e.target.checked}).eq('id',c.id));await load()}})),h('td',{},cell(c,cur,true)),h('td',{},cell(c,nxt,false)))))))];
+}
+function termsEditor(end,rows){
+ const list=h('div',{className:'bars'}),total=h('b'),date=h('input',{type:'date',value:end||''});
+ const read=()=>[...list.children].map(r=>({name:r.children[0].value.trim(),amount:+r.children[1].value})).filter(x=>x.name&&x.amount>0);
+ const count=()=>total.textContent='Total per month: '+money(sum(read()));
+ const add=(n='',a='')=>{const r=h('div',{className:'row line'},h('input',{placeholder:'Tracker name, e.g. Fabric tracker',value:n,oninput:count}),h('input',{type:'number',step:'0.01',min:'0',placeholder:'₹ a month',value:a,oninput:count}),h('button',{type:'button',className:'red',onclick:()=>{r.remove();count()}},'Remove'));list.append(r)};
+ (rows?.length?rows:[{}]).forEach(x=>add(x.name,x.amount));count();
+ return {el:h('div',{className:'wide bars'},h('label',{},'Complimentary support until',date),h('b',{},'Monthly support breakup'),list,h('div',{className:'row between'},h('button',{type:'button',className:'alt',onclick:()=>add()},'Add tracker'),total)),
+  get:()=>({support_ends:date.value||null,breakup:read()})};
+}
+function editTerms(d){
+ const dlg=$('pv'),ed=termsEditor(d.support_ends,d.breakup),err=h('small',{role:'alert'});dlg.onclose=null;
+ dlg.replaceChildren(h('header',{},h('h2',{},'Support terms: '+d.title),h('button',{className:'alt',onclick:()=>dlg.close()},'Close')),h('form',{className:'form',style:'padding:18px',onsubmit:busy(async()=>{const t=ed.get();if(t.breakup.length&&!t.support_ends){err.textContent='Choose the complimentary support end date.';return}const r=await db.from('documents').update(t).eq('id',d.id);if(r.error){err.textContent=r.error.message;return}dlg.close();toast('Support terms saved.');await load()})},ed.el,h('div',{},h('button',{},'Save terms')),err));
+ dlg.showModal();
+}
+function documentsTab(c){
+ const list=docs.filter(d=>d.customer_id===c.id),types={scope:'Scope of work',proforma:'Proforma invoice (PI)',invoice:'Older tax invoice (already issued)',handover:'Handover letter'};
+ const ed=termsEditor();ed.el.hidden=true;
+ const money_=[h('label',{},'Total incl. GST (₹)',h('input',{name:'amount',type:'number',step:'0.01'}))];
+ return [h('form',{className:'card form',onsubmit:busy(async f=>{const cat=f.category.value,o={category:cat,title:f.title_.value,doc_date:f.doc_date.value||null,amount:f.amount.value||null};
+   if(cat==='proforma'){if(!(+o.amount>0)){toast('Enter the PI total.');return}o.title=o.title||nextPiNo()}
+   if(cat==='handover'){const t=ed.get();if(t.breakup.length&&!t.support_ends){toast('Choose the complimentary support end date.');return}Object.assign(o,t);o.amount=null}
+   if(await upload(c,f.file.files[0],o))await load()})},
+   h('label',{},'Type',h('select',{name:'category',onchange:e=>{ed.el.hidden=e.target.value!=='handover';money_[0].hidden=!ed.el.hidden}},Object.entries(types).map(([k,v])=>h('option',{value:k},v)))),h('label',{},`Number / title (next PI: ${nextPiNo()})`,h('input',{name:'title_'})),h('label',{},'File',fileInput()),h('label',{},'Date',h('input',{name:'doc_date',type:'date'})),money_,ed.el,h('div',{className:'wide'},h('button',{},'Upload for '+c.company))),
+  h('div',{className:'card scroll'},h('table',{},h('tbody',{},list.map(d=>h('tr',{},h('td',{},h('b',{},d.title),h('br'),h('small',{},CATS[d.category]+' · '+day(d.doc_date)),d.category==='handover'&&h('div',{},h('small',{},d.support_ends?`Complimentary until ${day(d.support_ends)} · then ${money(sum(d.breakup||[]))} a month`:'No support terms yet'))),h('td',{},d.amount?money(d.amount):''),h('td',{},h('div',{className:'row'},d.category==='handover'&&h('button',{onclick:()=>editTerms(d)},'Support terms'),(d.path||d.data)&&h('button',{className:'alt',onclick:()=>viewRow(piRow(d,c))},'View'),h('button',{className:'red',onclick:async()=>{if(!confirm('Delete '+d.title+'?'))return;const r=await db.from('documents').delete().eq('id',d.id);if(r.error){toast(r.error.code==='23503'?'Remove its payments or invoice first.':r.error.message);return}if(d.path)await db.storage.from('documents').remove([d.path]);await load()}},'Delete'))))))),!list.length&&h('p',{className:'mut'},'No documents yet.'))];
 }
