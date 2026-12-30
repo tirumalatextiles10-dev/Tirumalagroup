@@ -51,11 +51,13 @@ function addPage(){
 }
 async function upload(c,file,row){
  if(!confirm(`Upload "${file.name}" to ${c.company}?`))return false;
- const path=`${c.folder}/${row.category}/${Date.now()}-${file.name.replace(/[^\w.-]+/g,'-')}`;
- check(await db.storage.from('documents').upload(path,file));
+ const path=`${c.folder}/${row.category}/${Date.now()}-${file.name.replace(/[^\w.-]+/g,'-').replace(/\.{2,}/g,'.')}`;
+ const fail=m=>{alert('Upload failed: '+m+(/fetch|load failed|network/i.test(m)?'\n\nIf the file is in iCloud or OneDrive, download it to your Mac first, then try again.':''));return false};
+ const up=await db.storage.from('documents').upload(path,file);
+ if(up.error)return fail(up.error.message);
  const r=await db.from('documents').insert({...row,path,customer_id:c.id,title:row.title||file.name,doc_date:row.doc_date||undefined});
- if(r.error)await db.storage.from('documents').remove([path]);
- check(r);toast('Uploaded.');return true;
+ if(r.error){await db.storage.from('documents').remove([path]);return fail(r.error.message)}
+ toast('Uploaded.');return true;
 }
 const fileInput=()=>h('input',{name:'file',type:'file',required:true,accept:'.pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx'});
 const today=()=>new Date().toLocaleDateString('en-CA');
